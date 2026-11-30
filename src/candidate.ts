@@ -221,10 +221,8 @@ export const createRouter = (prepareReset?:PrepareReset) => ({
           if(gate||!["compaction","compact"].includes(key)){
             const targets=t.items.filter(i=>i.kind==="agent");
             const d=await depth(call.sessionID);
-            if(generation!==resetGenerations.get(call.sessionID))return {content:"Discovery was reset. Please search again."};
             info.delegation={status:t.tools.has("subagent")&&targets.length?"available":"unavailable",tool:"subagent",examples:targets.map(i=>i.id),note:"Per-target permissions are enforced on invocation. Use kind=agent with the destination ID."};
             Object.assign(info.delegation,{depth:d,maxDepth,newChildAllowed:d===null?false:d<maxDepth&&info.delegation.status==="available"});
-            if(info.delegation.status==="available")remember(call.sessionID,[{kind:"tool",id:"subagent",description:"Delegate"}]);
           }
           if(gate)for(const [name,ids] of Object.entries({read:["read"],grep:["grep"],edit:["edit","patch","write"],skill:["skill"]})){
             const id=ids.find(id=>t.tools.has(id));info[name]={status:id?"available":"unavailable",tool:id??null};
@@ -429,8 +427,7 @@ export const createRouter = (prepareReset?:PrepareReset) => ({
       const selected=selections.get(e.sessionID);
       const active=t.items.filter(i=>selected?.has(selectionKey(i)));
       const memoryTools=primary||isolatedEval(e.agent)?Object.keys(e.tools).filter(id=>id.startsWith("ai-memory_")):[];
-      const keep=new Set([searchTool,...memoryTools,...active.map(i=>i.kind==="agent"?"subagent":i.kind==="skill"?"skill":i.id)]);
-      if(selected?.has("tool:subagent")&&t.items.some(i=>i.kind==="agent"))keep.add("subagent");
+      const keep=new Set([searchTool,"subagent",...memoryTools,...active.map(i=>i.kind==="agent"?"subagent":i.kind==="skill"?"skill":i.id)]);
       for(const id of Object.keys(e.tools)){if(!keep.has(id))delete e.tools[id];}
       // Expose only selected metadata, never other server capabilities.
       for(const part of e.system){
