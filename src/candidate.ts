@@ -103,7 +103,21 @@ type Objective={action:string,object:string};
 const validObjectives=(x:unknown):x is Objective[]=>Array.isArray(x)&&x.length<=32&&x.every(v=>v&&typeof v==="object"&&validList([v.action,v.object]));
 const boundSupports=(objectives:Objective[],c:Concepts)=>objectives.some(o=>
   c.action.includes(canonical(o.action))&&conceptWords(o.object).some(w=>[...c.object,...c.aliases].flatMap(conceptWords).includes(w)));
-export default {
+// Private composition: a trusted server entrypoint imports this source file
+// and supplies a planner. It must not mutate the request or derive authority
+// from model content. The package entrypoint uses no planner.
+type ResetRequest = Readonly<{
+  sessionID:string;
+  agent:string;
+  model:Readonly<{providerID:string,id:string,variant?:string}>;
+  messages:readonly unknown[];
+}>;
+type ResetPlan =
+  | {kind:"ready",generation:number,messages?:readonly unknown[],notice?:string}
+  | {kind:"defer",reason?:string};
+type PrepareReset = (request:ResetRequest)=>ResetPlan|undefined|Promise<ResetPlan|undefined>;
+
+export const createRouter = (prepareReset?:PrepareReset) => ({
   id:"capability-router",
   async setup(ctx) {
     await ctx.agent.transform(editor=>{
@@ -117,6 +131,7 @@ export default {
     const turns = new Map<string,Turn>();
     // Session selections outlive prompt changes, compaction and catalog eviction.
     const selections = new Map<string,Set<string>>();
+    const resetGenerations = new Map<string,number>();
     function remember(sessionID:string,items:Item[]){
       if(!items.length)return;
       let selected=selections.get(sessionID);
@@ -171,6 +186,7 @@ export default {
       execute:async ({query,kind,intent},call)=>{
         const t=turns.get(call.sessionID);
         if(!t||call.agent!==t.agent)return {content:"Discovery is unavailable for this turn."};
+        const generation=resetGenerations.get(call.sessionID);
         const key=norm(query.trim());
         const profile=process.env.OPENCODE_TAG_PROFILE??"default", project=ctx.location?.directory??"";
         if(["runtime-gate","compaction","compact","task","subagent","delegation"].includes(key)){
@@ -205,6 +221,7 @@ export default {
           if(gate||!["compaction","compact"].includes(key)){
             const targets=t.items.filter(i=>i.kind==="agent");
             const d=await depth(call.sessionID);
+            if(generation!==resetGenerations.get(call.sessionID))return {content:"Discovery was reset. Please search again."};
             info.delegation={status:t.tools.has("subagent")&&targets.length?"available":"unavailable",tool:"subagent",examples:targets.map(i=>i.id),note:"Per-target permissions are enforced on invocation. Use kind=agent with the destination ID."};
             Object.assign(info.delegation,{depth:d,maxDepth,newChildAllowed:d===null?false:d<maxDepth&&info.delegation.status==="available"});
             if(info.delegation.status==="available")remember(call.sessionID,[{kind:"tool",id:"subagent",description:"Delegate"}]);
@@ -242,6 +259,7 @@ export default {
         const tags=project?await load(profile,project):{};
         let concepts=new Map<string,Concepts>();
         try{const m=await adapter;if(m)concepts=normalizedConcepts(await m.loadConcepts(ctx))}catch{/* Fall back to lexical discovery. */}
+        if(generation!==resetGenerations.get(call.sessionID))return {content:"Discovery was reset. Please search again."};
         const semantic=postingHits(t.items,concepts,semanticIntent);
         const candidates=t.items.filter(i=>!kind||i.kind===kind).map(i=>{
           const id=words(i.id.replace(/([a-z0-9])([A-Z])/g,"$1 $2")),alias=words(aliases[i.id]??""),desc=words(i.description),entry=tags[identityKey(i)];
@@ -382,6 +400,28 @@ export default {
         void adapter.then(m=>m?.syncSemanticIndex(ctx,exposed,e.model)).catch(()=>{});
       }
       if(!discovery){delete e.tools[searchTool];return}
+      if(prepareReset){
+        let plan:ResetPlan|undefined;
+        try{
+          plan=await prepareReset({sessionID:e.sessionID,agent:e.agent,model:e.model,messages:e.messages});
+        }catch{/* Preserve current context and grants if preparation fails. */}
+        if(plan?.kind==="ready"){
+          const {generation,messages,notice}=plan;
+          const previous=resetGenerations.get(e.sessionID)??0;
+          if(Number.isSafeInteger(generation)&&generation>0&&generation>=previous&&
+              (messages===undefined||Array.isArray(messages))&&(notice===undefined||typeof notice==="string")){
+            if(messages!==undefined)e.messages=[...messages];
+            if(generation>previous){
+              selections.delete(e.sessionID);
+              t.lastSearch=undefined;
+              const current=turns.get(e.sessionID);
+              if(current)current.lastSearch=undefined;
+              resetGenerations.set(e.sessionID,generation);
+              if(notice!==undefined)e.system.push({type:"text",text:notice});
+            }
+          }
+        }
+      }
       e.system.push({type:"text",text:"Use visible tools and loaded skill instructions directly; search only for missing capabilities. In find_capabilities, describe the task in English in query, retaining exact paths and explicit exclusions. When a tool or skill search has an explicit scope, exclusions, or multiple action-object pairs, also send intent.objectives (the requested action and its object), intent.scope (if given), and intent.exclude (if given). Put 'only this file' in scope, not in exclude as 'read other files'. Example: query: 'Read only logs/service.log without executing commands or modifying files'; intent: {objectives:[{action:'read',object:'logs/service.log'}],scope:['logs/service.log'],exclude:['execute commands','modify files']}. For a natural-language search, include one short detail of the situation only if it changes which tool or skill is appropriate (for example: log source, runtime, or failure stage). Leave out unrelated history, raw logs and secrets. For simple lookups, query alone is enough; pass exact IDs and diagnostic keywords unchanged. Preserve role and permissions."});
       // Compaction can hide the user message without starting a new prompt.
       if(marker!==null)t.marker=marker;
@@ -404,4 +444,6 @@ export default {
       }
     });
   }
-};
+});
+
+export default createRouter();
