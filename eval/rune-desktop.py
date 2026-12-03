@@ -111,7 +111,13 @@ def main():
         os.environ["XDG_RUNTIME_DIR"] = str(runtime)
         run("agent-desktop", "status")
         subprocess.Popen(["openbox"])
-        app = subprocess.Popen(["opencode-rune", "--live", "--session", session["id"]])
+        deadline = monotonic() + 10
+        while "window id #" not in run("xprop", "-root", "_NET_SUPPORTING_WM_CHECK"):
+            if monotonic() >= deadline:
+                raise RuntimeError("The X11 window manager did not start")
+            sleep(0.1)
+        app = subprocess.Popen(["opencode-rune", "--live", "--session", session["id"], "--launch-marks"],
+                               env={**os.environ, "RUNE_CPU_FIRST": "only"})
         try:
             deadline = monotonic() + 45
             while app.poll() is None:
@@ -124,6 +130,7 @@ def main():
                     print("Verified the router reply in pixels captured by agent-desktop.")
                     return
                 if monotonic() >= deadline:
+                    print(run("xwininfo", "-root", "-tree"), flush=True)
                     raise RuntimeError(f"Router reply missing from Rune display. Last visible text: {screen}")
                 sleep(1)
             raise RuntimeError(f"Rune exited before rendering the result: {app.returncode}")
