@@ -1,7 +1,7 @@
-# OC Router v2.1.0
+# OC Router v2.1.1
 
-<!-- Release PR #7 (beta) -->
+<!-- Release PR #11 (beta) -->
 
 ## Pull requests
-- [#6](https://github.com/robertluiz/opencode-capability-router/pull/6) feat&#40;router&#41;&#58; add private session reset
-- [#8](https://github.com/robertluiz/opencode-capability-router/pull/8) fix&#40;eval&#41;&#58; patch Alpine image dependencies
+- [#9](https://github.com/robertluiz/opencode-capability-router/pull/9) ci&#58; test the current Rune dev build in Docker
+- [#10](https://github.com/robertluiz/opencode-capability-router/pull/10) Document Rune Docker validation and use the version as the release title
