@@ -19,7 +19,20 @@ La CI fija 2.2.0 como versión mínima. Para 2.3.x y 2.4.x, consulta las version
 
 Prueba local en Windows con el binario de servidor que usa Rune Desktop (`opencode v0.0.0-dev-1390`), un perfil aislado y un proveedor simulado. El agente primario `build` recibió `find_capabilities`, `subagent` y `execute` en la primera petición. Leyó el mismo archivo en dos turnos mediante Code Mode, sin llamar a `find_capabilities` y sin errores de herramientas. En ese perfil, Rune no ofrecía `read` como herramienta directa.
 
-Esta comprobación no forma parte de la matriz de CI y no cubre la interfaz gráfica, la compactación, el reset en el servidor ni la instalación. La conservación de `execute` tras un reset y su ausencia cuando OpenCode no lo ofrece se comprueban por separado en `tests/router-context-reset.test.mjs`.
+El workflow [OpenCode Rune](../.github/workflows/opencode-rune.yml) resuelve la versión del canal `dev` del paquete oficial `@opencode/cli-linux-x64-baseline-musl`. Construye una imagen con Alpine, las mismas dependencias de ejecución y el mismo punto de entrada que la imagen oficial de OpenCode. Comprueba la versión del binario durante la compilación y ejecuta el escenario de Code Mode sin red con el evaluador del repositorio.
+
+La imagen ejecuta el servidor de Rune, no Rune Desktop. El ejecutable Linux x64 de la versión `0.0.0-dev-1391` declara el cargador musl y enlaces directos a `libstdc++.so.6` y `libc.musl-x86_64.so.1`. Alpine aporta musl y la imagen instala `libstdc++`, `libgcc` y `ripgrep`, igual que la oficial. Se usa npm para obtener el binario precompilado; no se compila Rust ni se instalan bibliotecas gráficas.
+
+Desde la raíz del repositorio, en Bash (Linux o WSL):
+
+```sh
+version=$(npm view --registry=https://registry.npmjs.org @opencode/cli-linux-x64-baseline-musl@dev version)
+docker build --pull --build-arg "RUNE_VERSION=$version" -f eval/Dockerfile.rune -t router-rune ./eval
+docker build --build-arg OPENCODE_IMAGE=router-rune -t router-rune-eval ./eval
+docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-eval
+```
+
+El escenario Rune no cubre la interfaz gráfica, la compactación, el reset en el servidor ni la instalación. La conservación de `execute` tras un reset y su ausencia cuando OpenCode no lo ofrece se comprueban por separado en `tests/router-context-reset.test.mjs`.
 
 ## Regresión: selección acumulativa de herramientas
 

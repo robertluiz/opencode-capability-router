@@ -1,0 +1,33 @@
+name: OpenCode Rune
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [beta, main]
+  schedule:
+    - cron: '49 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build Rune evaluator
+        run: |
+          version=$(npm view --registry=https://registry.npmjs.org @opencode/cli-linux-x64-baseline-musl@dev version)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev-[0-9]+$ ]]; then
+            echo 'Expected a Rune dev build' >&2
+            exit 1
+          fi
+          printf 'Testing Rune %s\n' "$version"
+          docker build --pull --build-arg "RUNE_VERSION=$version" -f eval/Dockerfile.rune -t router-rune ./eval
+          docker build --build-arg OPENCODE_IMAGE=router-rune -t router-rune-eval ./eval
+      - name: Code Mode smoke test
+        run: docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-eval
