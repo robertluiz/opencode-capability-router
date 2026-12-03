@@ -46,4 +46,6 @@ jobs:
       - name: Build current Rune Desktop with agent-desktop
         run: docker build --pull --no-cache -f eval/Dockerfile.rune-desktop -t router-rune-desktop ./eval
       - name: Verify the router result in a native window
-        run: docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-desktop
+        timeout-minutes: 3
+        # Xvfb does not send its ready signal to PID 1; xvfb-run needs an init above it.
+        run: docker run --init --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-desktop

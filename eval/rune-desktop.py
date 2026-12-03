@@ -72,6 +72,7 @@ def run(*args, timeout=60):
 
 
 def main():
+    print("Virtual display ready. Starting the router fixture.", flush=True)
     project = Path.home() / "fixture"
     project.mkdir()
     os.chdir(project)

@@ -38,7 +38,7 @@ El job `desktop` descarga por separado el `.deb` oficial de Rune Desktop del can
 
 ```sh
 docker build --pull --no-cache -f eval/Dockerfile.rune-desktop -t router-rune-desktop ./eval
-docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-desktop
+docker run --init --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-desktop
 ```
 
 Los tests de selección, compactación simulada y reset de contexto se ejecutan por separado en el contenedor del servidor. La indexación y la compactación automática con servidor real se prueban en la matriz estable, no en la ventana de Rune.
