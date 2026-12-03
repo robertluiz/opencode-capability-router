@@ -15,6 +15,12 @@ Cada workflow por versión ejecuta la suite funcional de Node y tres evaluacione
 
 La CI fija 2.2.0 como versión mínima. Para 2.3.x y 2.4.x, consulta las versiones publicadas de `@opencode/cli` y selecciona el parche estable más alto en cada ejecución, incluida la ejecución programada. La auditoría de imágenes usa las mismas series.
 
+## OpenCode Rune
+
+Prueba local en Windows con el binario de servidor que usa Rune Desktop (`opencode v0.0.0-dev-1390`), un perfil aislado y un proveedor simulado. El agente primario `build` recibió `find_capabilities`, `subagent` y `execute` en la primera petición. Leyó el mismo archivo en dos turnos mediante Code Mode, sin llamar a `find_capabilities` y sin errores de herramientas. En ese perfil, Rune no ofrecía `read` como herramienta directa.
+
+Esta comprobación no forma parte de la matriz de CI y no cubre la interfaz gráfica, la compactación, el reset en el servidor ni la instalación. La conservación de `execute` tras un reset y su ausencia cuando OpenCode no lo ofrece se comprueban por separado en `tests/router-context-reset.test.mjs`.
+
 ## Regresión: selección acumulativa de herramientas
 
 Desde la raíz del repositorio, con Node.js 24 o posterior:

@@ -8,7 +8,7 @@ import defaultRouter from "../index.ts";
 import { createRouter } from "../src/candidate.ts";
 
 const root = "ses_root", child = "ses_child";
-const baseline = ["find_capabilities", "ai-memory_memory_query", "subagent"];
+const baseline = ["find_capabilities", "ai-memory_memory_query", "subagent", "execute"];
 const descriptions = { read: "Read file contents", shell: "Run shell commands" };
 const names = [...baseline, "read", "shell", "skill"];
 const skill = { id: "old-skill", description: "Unique skill metadata" };
@@ -116,7 +116,9 @@ test("private context reset preserves baseline, is idempotent, and isolates tool
   assert.deepEqual(first.messages, history.slice(1));
   assert.match(first.system, /Required instructions[\s\S]*Reset notice/);
   assert.doesNotMatch(first.system, /Unique skill metadata/);
-  assert.deepEqual((await router.surface(child)).tools, ["find_capabilities", "subagent", "shell"]);
+  assert.deepEqual((await router.surface(child)).tools, ["find_capabilities", "subagent", "execute", "shell"]);
+  assert.deepEqual((await router.surface(root, names.filter((name) => name !== "execute"))).tools,
+    startup.tools.filter((name) => name !== "execute"));
 
   assert.deepEqual((await router.discover("read file")).suggestions, readGrant);
   const repeated = await router.surface();

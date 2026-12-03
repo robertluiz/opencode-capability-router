@@ -425,7 +425,7 @@ export const createRouter = (prepareReset?:PrepareReset) => ({
       const selected=selections.get(e.sessionID);
       const active=t.items.filter(i=>selected?.has(selectionKey(i)));
       const memoryTools=primary||isolatedEval(e.agent)?Object.keys(e.tools).filter(id=>id.startsWith("ai-memory_")):[];
-      const keep=new Set([searchTool,"subagent",...memoryTools,...active.map(i=>i.kind==="agent"?"subagent":i.kind==="skill"?"skill":i.id)]);
+      const keep=new Set([searchTool,"subagent","execute",...memoryTools,...active.map(i=>i.kind==="agent"?"subagent":i.kind==="skill"?"skill":i.id)]);
       for(const id of Object.keys(e.tools)){if(!keep.has(id))delete e.tools[id];}
       // Expose only selected metadata, never other server capabilities.
       for(const part of e.system){
