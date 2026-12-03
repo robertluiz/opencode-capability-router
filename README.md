@@ -4,7 +4,7 @@
 [![OpenCode 2.2.0](https://github.com/robertluiz/opencode-capability-router/actions/workflows/opencode-2.2.0.yml/badge.svg?branch=main)](https://github.com/robertluiz/opencode-capability-router/actions/workflows/opencode-2.2.0.yml)
 [![OpenCode 2.3.x](https://github.com/robertluiz/opencode-capability-router/actions/workflows/opencode-2.3.yml/badge.svg?branch=main)](https://github.com/robertluiz/opencode-capability-router/actions/workflows/opencode-2.3.yml)
 [![OpenCode 2.4.x](https://github.com/robertluiz/opencode-capability-router/actions/workflows/opencode-2.4.yml/badge.svg?branch=main)](https://github.com/robertluiz/opencode-capability-router/actions/workflows/opencode-2.4.yml)
-[![OpenCode Rune: smoke tested](https://img.shields.io/badge/OpenCode%20Rune-smoke%20tested-blue)](./eval/README.md#opencode-rune)
+[![OpenCode Rune dev](https://github.com/robertluiz/opencode-capability-router/actions/workflows/opencode-rune.yml/badge.svg)](https://github.com/robertluiz/opencode-capability-router/actions/workflows/opencode-rune.yml)
 
 Discover tools and skills on demand in OpenCode. Eligible agents start with a smaller tool list, find what they need with `find_capabilities`, and keep selected tools available across follow-up messages and context compaction.
 
@@ -16,7 +16,7 @@ Discover tools and skills on demand in OpenCode. Eligible agents start with a sm
 | --- | --- |
 | 2.2.0 | Fixed compatibility baseline in CI. |
 | 2.3.x, 2.4.x | Latest stable patch of each series tested in CI. |
-| OpenCode Rune `v0.0.0-dev-1390` | [Local smoke test](./eval/README.md#opencode-rune) on Windows; outside the CI matrix. |
+| OpenCode Rune (`dev` channel) | [Separate Docker smoke test](./eval/README.md#opencode-rune) for Code Mode; outside the stable regression matrix. |
 | Other 2.x versions from 2.2.0 onward | Outside the continuous test matrix. |
 | 2.0.0 | Not fully compatible. The plugin API lacks `ctx.tool.list()`, which semantic indexing requires, and the compaction test did not complete. |
 | Other versions below 2.2.0 in the 2.x series | Not supported; not tested. |
