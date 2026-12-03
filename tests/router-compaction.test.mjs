@@ -76,7 +76,7 @@ const user = (id) => ({ type: "user", id, time: { created: 1 } });
 const compacted = [{ type: "compaction" }, { type: "assistant" }];
 const discoveryOnly = ["find_capabilities"];
 
-test("normal roots build a catalog without routing, and the indexer does not reenter", async () => {
+test("normal primary agents can discover capabilities, and the indexer does not reenter", async () => {
   const router = await fixture();
   assert.deepEqual(router.agents.get("indexer"), {
     id: "indexer", mode: "subagent", hidden: true,
@@ -86,9 +86,9 @@ test("normal roots build a catalog without routing, and the indexer does not ree
   assert.deepEqual(await router.surface(["read"], "ses_parent", system, "build"), ["read"]);
   assert.deepEqual(await router.surface(undefined, "ses_child", system, "indexer"), [...discoveryOnly, "read", "shell", "patch"]);
   assert.equal(router.catalogs, 0);
-  assert.deepEqual(await router.surface(undefined, "ses_parent", system, "build"), ["read", "shell", "patch"]);
+  assert.deepEqual(await router.surface(undefined, "ses_parent", system, "build"), discoveryOnly);
   assert.equal(router.catalogs, 1);
-  assert.deepEqual(system, []);
+  assert.match(system[0].text, /find_capabilities/);
 
   const existing = Object.freeze({ id: "indexer", mode: "primary", permissions: [] });
   const configured = await fixture([], existing);
@@ -235,7 +235,7 @@ test("MCP selection exposes the selected tool and guidance, not sibling capabili
   assert.doesNotMatch(after[0].text, /archive_purge|PRIVATE_SERVER_NOTE/);
 });
 
-test("commands are suggestions only; a visible agent activates subagent but a hidden one does not", async () => {
+test("subagent stays available; only visible agents and commands are discoverable", async () => {
   const router = await fixture([], undefined, {
     commands: [{ name: "report", execute: () => assert.fail("command executed by discovery") }],
     extraAgents: [
@@ -244,18 +244,19 @@ test("commands are suggestions only; a visible agent activates subagent but a hi
     ],
   });
   const incoming = [...discoveryOnly, "subagent", "report"];
-  assert.deepEqual(await router.surface(incoming), discoveryOnly);
+  assert.deepEqual(await router.surface(incoming), [...discoveryOnly, "subagent"]);
   assert.deepEqual(await router.discover({ query: "report", kind: "command" }), [
     { kind: "command", id: "report", use: "/report" },
   ]);
-  assert.deepEqual(await router.surface(incoming), discoveryOnly);
+  assert.deepEqual(await router.surface(incoming), [...discoveryOnly, "subagent"]);
   const hidden = await router.discover({ query: "private-reviewer", kind: "agent" });
   assert.deepEqual(hidden.suggestions, []);
-  assert.deepEqual(await router.surface(incoming), discoveryOnly);
+  assert.deepEqual(await router.surface(incoming), [...discoveryOnly, "subagent"]);
   assert.deepEqual(await router.discover({ query: "reviewer", kind: "agent" }), [
     { kind: "agent", id: "reviewer" },
   ]);
   assert.deepEqual(await router.surface(incoming), [...discoveryOnly, "subagent"]);
+  assert.deepEqual(await router.surface([...discoveryOnly, "report"]), discoveryOnly);
 });
 
 test("a post-permission surface without discovery is not rewritten", async () => {
@@ -284,7 +285,7 @@ test("isolated evaluations do not expose project memory or its server guidance",
   await router.evaluatePermission(normal);
   assert.equal(probe.effect, "deny");
   assert.equal(normal.effect, "allow");
-  assert.deepEqual(await router.surface(tools, "ses_parent", [], "build"), [action]);
+  assert.deepEqual(await router.surface(tools, "ses_parent", [], "build"), [...discoveryOnly, action]);
 });
 
 test("runtime gate reports available compaction without invoking it and distinguishes delegation status", async () => {
@@ -306,7 +307,7 @@ test("runtime gate reports available compaction without invoking it and distingu
   assert.equal(gate.delegation.newChildAllowed, false);
 
   const incoming = [...discoveryOnly, "subagent"];
-  assert.deepEqual(await router.surface(incoming), discoveryOnly);
+  assert.deepEqual(await router.surface(incoming), [...discoveryOnly, "subagent"]);
   assert.equal((await router.discover({ query: "runtime-gate" })).delegation.status, "available");
   assert.deepEqual(await router.surface(incoming), incoming);
   assert.equal(compactions, 0);
