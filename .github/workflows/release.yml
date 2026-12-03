@@ -295,7 +295,7 @@ jobs:
             exit 1
           fi
           if ! existing=$(gh release view "$TAG" --json tagName,isDraft,body); then
-            gh release create "$TAG" --verify-tag --target "$MERGED_SHA" --notes-file release-preview.md ||
+            gh release create "$TAG" --title "$TAG" --verify-tag --target "$MERGED_SHA" --notes-file release-preview.md ||
               echo 'Creation failed; checking whether a concurrent run published it.' >&2
             existing=$(gh release view "$TAG" --json tagName,isDraft,body)
           fi

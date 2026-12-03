@@ -11,11 +11,13 @@
 
 La prioridad es cubrir el comportamiento del plugin, luego comprobar la instalación y la carga por versión de OpenCode y, por último, ampliar la cobertura de los instaladores por sistema operativo. Las pruebas locales y las evaluaciones en Docker no son una matriz de todos los sistemas y versiones.
 
-Cada workflow por versión ejecuta la suite funcional de Node y tres evaluaciones con el binario real de OpenCode en Docker: compactación, instalación limpia con indexación heredada e indexación con un modelo explícito. La suite de Node usa dobles; son las evaluaciones las que verifican la integración con cada versión. La evaluación con un modelo real se ejecuta aparte y no bloquea la CI.
+Cada workflow de una versión estable ejecuta la suite funcional de Node y tres evaluaciones con el binario real de OpenCode en Docker: compactación, instalación limpia con indexación heredada e indexación con un modelo explícito. La suite de Node usa dobles; son las evaluaciones las que verifican la integración con cada versión. Rune tiene una prueba independiente de Code Mode. La evaluación con un modelo real se ejecuta aparte y no bloquea la CI.
 
 La CI fija 2.2.0 como versión mínima. Para 2.3.x y 2.4.x, consulta las versiones publicadas de `@opencode/cli` y selecciona el parche estable más alto en cada ejecución, incluida la ejecución programada. La auditoría de imágenes usa las mismas series.
 
 ## OpenCode Rune
+
+La [ejecución en Docker del canal `dev`](https://github.com/robertluiz/opencode-capability-router/actions/runs/47086337915) probó `0.0.0-dev-1391`: dos lecturas en turnos distintos, ninguna llamada a `find_capabilities` y ningún error de herramienta. El log de cada ejecución indica la versión concreta que resolvió npm.
 
 Prueba local en Windows con el binario de servidor que usa Rune Desktop (`opencode v0.0.0-dev-1390`), un perfil aislado y un proveedor simulado. El agente primario `build` recibió `find_capabilities`, `subagent` y `execute` en la primera petición. Leyó el mismo archivo en dos turnos mediante Code Mode, sin llamar a `find_capabilities` y sin errores de herramientas. En ese perfil, Rune no ofrecía `read` como herramienta directa.
 

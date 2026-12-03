@@ -16,7 +16,7 @@ Discover tools and skills on demand in OpenCode. Eligible agents start with a sm
 | --- | --- |
 | 2.2.0 | Fixed compatibility baseline in CI. |
 | 2.3.x, 2.4.x | Latest stable patch of each series tested in CI. |
-| OpenCode Rune (`dev` channel) | [Separate Docker smoke test](./eval/README.md#opencode-rune) for Code Mode; outside the stable regression matrix. |
+| OpenCode Rune (`dev` channel) | CI resolves the current Linux build on every run. The [Docker smoke test](./eval/README.md#opencode-rune) verifies two Code Mode reads across turns without rediscovery. |
 | Other 2.x versions from 2.2.0 onward | Outside the continuous test matrix. |
 | 2.0.0 | Not fully compatible. The plugin API lacks `ctx.tool.list()`, which semantic indexing requires, and the compaction test did not complete. |
 | Other versions below 2.2.0 in the 2.x series | Not supported; not tested. |
