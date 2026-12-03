@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+from time import monotonic, sleep
 
 
 CLI = "/usr/share/opencode-rune/opencode-cli"
@@ -13,18 +14,30 @@ SKILL = "fixture-luminosity"
 SECRET = "MARIGOLD-2489"
 RESULT = "Router verified the luminosity checklist."
 TITLE = "Router desktop regression"
+ISOLATION = "Check that the new session starts without a selected skill."
 steps = []
 
 
 class FixtureModel(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        try:
+            self.reply(body)
+        except AssertionError as error:
+            print(f"Unexpected model request: {error}", flush=True)
+            self.send_error(400, "Router fixture assertion failed")
+
+    def reply(self, body):
         tools = {t["function"]["name"] for t in body.get("tools", [])}
         name, args, text = None, {}, TITLE
         if tools:
             assert {"find_capabilities", "execute", "subagent"} <= tools, tools
             history = [json.dumps(m["content"]) for m in body["messages"] if m["role"] == "tool"]
-            if not history:
+            latest = next(m["content"] for m in reversed(body["messages"]) if m["role"] == "user")
+            if ISOLATION in json.dumps(latest):
+                assert "skill" not in tools and not history, (tools, history)
+                text = "Session isolation verified."
+            elif not history:
                 assert "skill" not in tools, tools
                 name, args = "find_capabilities", {"query": SKILL, "kind": "skill"}
             elif len(history) == 1:
@@ -52,7 +65,10 @@ class FixtureModel(BaseHTTPRequestHandler):
 
 
 def run(*args, timeout=60):
-    return subprocess.check_output(args, text=True, timeout=timeout)
+    result = subprocess.run(args, stdout=subprocess.PIPE, text=True, timeout=timeout)
+    if result.returncode:
+        raise RuntimeError(f"{args[0]} exited {result.returncode}: {result.stdout[-3000:]}")
+    return result.stdout
 
 
 def main():
@@ -86,15 +102,25 @@ def main():
         sessions = json.loads(run(CLI, "session", "list", "--format", "json"))
         session, = [s for s in sessions if s["title"] == TITLE]
         print(f"Verified skill discovery, skill load and agent discovery in {session['id']}.", flush=True)
+        independent = run(CLI, "run", "--agent", "build", "--model", "stub/test", "--format", "json", ISOLATION)
+        assert "Session isolation verified." in independent, independent[-1500:]
 
+        access = json.loads(run("agent-desktop", "status"))["data"]
+        assert access["permissions"]["accessibility"]["state"] == "granted", access
         subprocess.Popen(["openbox"])
-        app = subprocess.Popen(["opencode-rune", f"opencode-rune://session/{session['id']}"])
+        app = subprocess.Popen(["opencode-rune", "--live", "--session", session["id"]])
         try:
-            snapshot = run("agent-desktop", "snapshot", "--app", "opencode-rune", "--max-depth", "45",
-                           "--wait-for", f"text:{RESULT}", "--wait-timeout", "45000")
-            state = json.loads(snapshot)
-            assert state["ok"] and RESULT in json.dumps(state["data"]["tree"]), snapshot
-            print("agent-desktop read the verified router result in the native Rune window.")
+            deadline = monotonic() + 45
+            while app.poll() is None:
+                reply = subprocess.run(["agent-desktop", "snapshot", "--app", "opencode-rune", "--max-depth", "45"],
+                                       text=True, capture_output=True, timeout=10)
+                if reply.returncode == 0 and RESULT in json.dumps(json.loads(reply.stdout)["data"]["tree"]):
+                    print("agent-desktop read the verified router result in the native Rune window.")
+                    return
+                if monotonic() >= deadline:
+                    raise RuntimeError(f"Result missing from Rune window: {reply.stdout[:3000]} {reply.stderr}")
+                sleep(0.5)
+            raise RuntimeError(f"Rune exited before rendering the result: {app.returncode}")
         finally:
             app.terminate()
 
