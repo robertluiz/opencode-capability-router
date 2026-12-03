@@ -76,7 +76,7 @@ const user = (id) => ({ type: "user", id, time: { created: 1 } });
 const compacted = [{ type: "compaction" }, { type: "assistant" }];
 const discoveryOnly = ["find_capabilities"];
 
-test("normal roots build a catalog without routing, and the indexer does not reenter", async () => {
+test("normal primary agents can discover capabilities, and the indexer does not reenter", async () => {
   const router = await fixture();
   assert.deepEqual(router.agents.get("indexer"), {
     id: "indexer", mode: "subagent", hidden: true,
@@ -86,9 +86,9 @@ test("normal roots build a catalog without routing, and the indexer does not ree
   assert.deepEqual(await router.surface(["read"], "ses_parent", system, "build"), ["read"]);
   assert.deepEqual(await router.surface(undefined, "ses_child", system, "indexer"), [...discoveryOnly, "read", "shell", "patch"]);
   assert.equal(router.catalogs, 0);
-  assert.deepEqual(await router.surface(undefined, "ses_parent", system, "build"), ["read", "shell", "patch"]);
+  assert.deepEqual(await router.surface(undefined, "ses_parent", system, "build"), discoveryOnly);
   assert.equal(router.catalogs, 1);
-  assert.deepEqual(system, []);
+  assert.match(system[0].text, /find_capabilities/);
 
   const existing = Object.freeze({ id: "indexer", mode: "primary", permissions: [] });
   const configured = await fixture([], existing);
@@ -285,7 +285,7 @@ test("isolated evaluations do not expose project memory or its server guidance",
   await router.evaluatePermission(normal);
   assert.equal(probe.effect, "deny");
   assert.equal(normal.effect, "allow");
-  assert.deepEqual(await router.surface(tools, "ses_parent", [], "build"), [action]);
+  assert.deepEqual(await router.surface(tools, "ses_parent", [], "build"), [...discoveryOnly, action]);
 });
 
 test("runtime gate reports available compaction without invoking it and distinguishes delegation status", async () => {

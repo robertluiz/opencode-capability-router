@@ -45,13 +45,11 @@ sh ./install-linux.sh
 
 > The installers for macOS and Linux have not yet been tested on those operating systems.
 
-Restart OpenCode and start a new session. The installer copies and registers the plugin without replacing your agent settings. To try discovery, select an existing `router` or `orchestrator` agent and ask it to find a missing capability:
+Restart OpenCode and start a new session. The installer copies and registers the plugin without replacing your agent settings. To try discovery, use any agent with access to `find_capabilities` and ask it to find a missing capability:
 
 ```text
 Find a way to read logs/startup.log without running commands or modifying files.
 ```
-
-If neither agent exists, add `"router": { "mode": "primary" }` to the `agents` object in your OpenCode configuration, then reload and select `router`. The indexer does not need this step.
 
 ## How it works
 
@@ -69,7 +67,7 @@ flowchart LR
 - If both a tool and a skill are needed, leave `kind` unset and search for them together. Otherwise, use `kind` to narrow the search.
 - Discovery does not execute tools or load skill instructions. OpenCode still enforces access and execution permissions.
 
-For normal primary agents other than `router` and `orchestrator`, the plugin leaves the existing tool list alone.
+Routing applies to primary agents and subagents that OpenCode permits to use `find_capabilities`. The internal indexer is excluded. The router keeps the core `subagent` tool whenever OpenCode supplies it.
 
 ## Results and context savings
 

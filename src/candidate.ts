@@ -373,7 +373,6 @@ export const createRouter = (prepareReset?:PrepareReset) => ({
           part.text=part.text.replace(/<server name="ai-memory"[^>]*>[\s\S]*?<\/server>/g,"");
       }
       const primary=(await depth(e.sessionID))===0;
-      const discovery=!primary || e.agent==="router" || e.agent==="orchestrator";
       // A read-only specialist may deny plugin tools. Never add a denied tool
       // or remove its original capabilities when discovery is unavailable.
       if(!e.tools[searchTool])return;
@@ -397,7 +396,6 @@ export const createRouter = (prepareReset?:PrepareReset) => ({
         const exposed=items.filter(i=>["tool","mcp","skill"].includes(i.kind));
         void adapter.then(m=>m?.syncSemanticIndex(ctx,exposed,e.model)).catch(()=>{});
       }
-      if(!discovery){delete e.tools[searchTool];return}
       if(prepareReset){
         let plan:ResetPlan|undefined;
         try{

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rmdir, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -17,7 +17,7 @@ const hash = (text) => createHash("sha256").update(text).digest("hex");
 
 async function fixture(plugin, directory) {
   let context, discovery;
-  const agent = (id) => id === root ? "orchestrator" : "fixer";
+  const agent = (id) => id === root ? "build" : "fixer";
   await plugin.setup({
     location: { directory },
     session: {
@@ -58,16 +58,24 @@ async function fixture(plugin, directory) {
 
 test("private context reset preserves baseline, is idempotent, and isolates tool and skill selections", async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), "router-context-reset-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  const opencode = path.join(directory, "opencode");
+  const routerData = path.join(opencode, "capability-router");
+  const index = path.join(routerData, "semantic-indexes");
+  const profile = process.env.OPENCODE_TAG_PROFILE || "default";
+  const indexFile = path.join(index, `${hash(JSON.stringify([profile, directory]))}.json`);
+  t.after(async () => {
+    try { await unlink(indexFile); } catch (error) { if (error.code !== "ENOENT") throw error; }
+    for (const dir of [index, routerData, opencode, directory]) {
+      try { await rmdir(dir); } catch (error) { if (error.code !== "ENOENT") throw error; }
+    }
+  });
   const dataHome = process.env.XDG_DATA_HOME;
   process.env.XDG_DATA_HOME = directory;
   t.after(() => { if (dataHome === undefined) delete process.env.XDG_DATA_HOME; else process.env.XDG_DATA_HOME = dataHome; });
   // Make the same-query cache path eligible: a stable user marker and a
   // matching semantic concept. A stale memo would suggest read without regranting it.
-  const index = path.join(directory, "opencode", "capability-router", "semantic-indexes");
-  await mkdir(index, { recursive: true });
-  const profile = process.env.OPENCODE_TAG_PROFILE || "default";
-  await writeFile(path.join(index, `${hash(JSON.stringify([profile, directory]))}.json`), JSON.stringify({
+  for (const dir of [opencode, routerData, index]) await mkdir(dir);
+  await writeFile(indexFile, JSON.stringify({
     version: 1,
     seen: { "tool:read": { description: hash(descriptions.read),
       concepts: { action: ["read"], object: ["file"], scope: [], effects: [], aliases: [] } } },
