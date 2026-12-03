@@ -106,6 +106,9 @@ def main():
         independent = run(CLI, "run", "--agent", "build", "--model", "stub/test", "--format", "json", ISOLATION)
         assert "Session isolation verified." in independent, independent[-1500:]
 
+        # AccessKit registers the window only when IsEnabled is set on this private desktop bus.
+        run("dbus-send", "--session", "--print-reply", "--dest=org.a11y.Bus", "/org/a11y/bus",
+            "org.freedesktop.DBus.Properties.Set", "string:org.a11y.Status", "string:IsEnabled", "variant:boolean:true")
         access = json.loads(run("agent-desktop", "status"))["data"]
         assert access["permissions"]["accessibility"]["state"] == "granted", access
         subprocess.Popen(["openbox"])
