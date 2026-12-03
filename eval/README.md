@@ -15,6 +15,12 @@ Cada workflow por versión ejecuta la suite funcional de Node y tres evaluacione
 
 La CI fija 2.2.0 como versión mínima. Para 2.3.x y 2.4.x, consulta las versiones publicadas de `@opencode/cli` y selecciona el parche estable más alto en cada ejecución, incluida la ejecución programada. La auditoría de imágenes usa las mismas series.
 
+## OpenCode Rune
+
+Prueba local en Windows con el binario de servidor que usa Rune Desktop (`opencode v0.0.0-dev-1390`), un perfil aislado y un proveedor simulado. El agente primario `build` recibió `find_capabilities`, `subagent` y `execute` en la primera petición. Leyó el mismo archivo en dos turnos mediante Code Mode, sin llamar a `find_capabilities` y sin errores de herramientas. En ese perfil, Rune no ofrecía `read` como herramienta directa.
+
+Esta comprobación no forma parte de la matriz de CI y no cubre la interfaz gráfica, la compactación, el reset en el servidor ni la instalación. La conservación de `execute` tras un reset y su ausencia cuando OpenCode no lo ofrece se comprueban por separado en `tests/router-context-reset.test.mjs`.
+
 ## Regresión: selección acumulativa de herramientas
 
 Desde la raíz del repositorio, con Node.js 24 o posterior:
@@ -46,7 +52,7 @@ docker build -t capability-router-compaction-eval ./eval
 docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" capability-router-compaction-eval
 ```
 
-En WSL, ejecuta los mismos comandos desde la ruta del repositorio accesible desde Linux (`$PWD` debe ser una ruta de WSL). Para construir sin red si ya está disponible la imagen de QA local, añade `--network none --build-arg OPENCODE_IMAGE=router-mcp-qa:isolated` a `docker build`.
+En WSL, ejecuta los mismos comandos desde la ruta del repositorio accesible desde Linux (`$PWD` debe ser una ruta de WSL). La compilación necesita acceso a los repositorios de Alpine para actualizar BusyBox y OpenSSL; la ejecución de las pruebas sigue aislada con `--network none`.
 
 El contenedor prueba el código montado en `/router` con OpenCode 2.3.2 por defecto y un proveedor local determinista, sin modelos externos ni credenciales reales. Para probar otra versión, añade, por ejemplo, `--build-arg OPENCODE_IMAGE=ghcr.io/anomalyco/opencode:2.4.2` a `docker build`. El proveedor simula el consumo de tokens; OpenCode realiza las compactaciones y lee el fichero de prueba. El escenario exige al menos 9 compactaciones automáticas, 37 lecturas completadas (una tras un nuevo mensaje), una sola llamada a `find_capabilities` y ningún error de ejecución de herramientas.
 

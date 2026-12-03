@@ -1,8 +1,7 @@
-# OC Router v2.0.4
+# OC Router v2.1.0
 
-<!-- Release PR #3 (beta) -->
+<!-- Release PR #7 (beta) -->
 
 ## Pull requests
-- [#2](https://github.com/robertluiz/opencode-capability-router/pull/2) Adopt MIT and document contribution&#44; security and releases
-- [#4](https://github.com/robertluiz/opencode-capability-router/pull/4) Migrate release triggers away from pull&#95;request&#95;target
-- [#5](https://github.com/robertluiz/opencode-capability-router/pull/5) Report the required release gate on the PR head
+- [#6](https://github.com/robertluiz/opencode-capability-router/pull/6) feat&#40;router&#41;&#58; add private session reset
+- [#8](https://github.com/robertluiz/opencode-capability-router/pull/8) fix&#40;eval&#41;&#58; patch Alpine image dependencies
