@@ -106,24 +106,26 @@ def main():
         independent = run(CLI, "run", "--agent", "build", "--model", "stub/test", "--format", "json", ISOLATION)
         assert "Session isolation verified." in independent, independent[-1500:]
 
-        # AccessKit registers the window only when IsEnabled is set on this private desktop bus.
-        run("dbus-send", "--session", "--print-reply", "--dest=org.a11y.Bus", "/org/a11y/bus",
-            "org.freedesktop.DBus.Properties.Set", "string:org.a11y.Status", "string:IsEnabled", "variant:boolean:true")
-        access = json.loads(run("agent-desktop", "status"))["data"]
-        assert access["permissions"]["accessibility"]["state"] == "granted", access
+        runtime = Path.home() / "runtime"
+        runtime.mkdir(mode=0o700)
+        os.environ["XDG_RUNTIME_DIR"] = str(runtime)
+        run("agent-desktop", "status")
         subprocess.Popen(["openbox"])
         app = subprocess.Popen(["opencode-rune", "--live", "--session", session["id"]])
         try:
             deadline = monotonic() + 45
             while app.poll() is None:
-                reply = subprocess.run(["agent-desktop", "snapshot", "--app", "opencode-rune", "--max-depth", "45"],
-                                       text=True, capture_output=True, timeout=10)
-                if reply.returncode == 0 and RESULT in json.dumps(json.loads(reply.stdout)["data"]["tree"]):
-                    print("agent-desktop read the verified router result in the native Rune window.")
+                # This display belongs exclusively to Rune; no terminal is shown on it.
+                image = project / "screen.png"
+                run("agent-desktop", "screenshot", "--screen", "0", str(image), timeout=10)
+                screen = " ".join(run("tesseract", str(image), "stdout", "-l", "eng", "--psm", "11").split())
+                image.unlink()
+                if RESULT in screen:
+                    print("Verified the router reply in pixels captured by agent-desktop.")
                     return
                 if monotonic() >= deadline:
-                    raise RuntimeError(f"Result missing from Rune window: {reply.stdout[:3000]} {reply.stderr}")
-                sleep(0.5)
+                    raise RuntimeError(f"Router reply missing from Rune display. Last visible text: {screen}")
+                sleep(1)
             raise RuntimeError(f"Rune exited before rendering the result: {app.returncode}")
         finally:
             app.terminate()

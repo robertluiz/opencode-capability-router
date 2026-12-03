@@ -34,7 +34,7 @@ docker build --build-arg OPENCODE_IMAGE=router-rune -t router-rune-eval ./eval
 docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-eval
 ```
 
-El job `desktop` descarga por separado el `.deb` oficial de Rune Desktop del canal `dev` y usa su propio CLI. Las versiones del escritorio y del servidor se publican de forma independiente. Con un proveedor local simulado, el test exige que el plugin descubra y cargue una skill y encuentre un agente. `agent-desktop` comprueba el resultado en la ventana nativa, con Xvfb, D-Bus y renderizado por software. El contenedor no necesita una GPU, credenciales ni acceso al escritorio del runner.
+El job `desktop` descarga por separado el `.deb` oficial de Rune Desktop del canal `dev` y usa su propio CLI. Las versiones del escritorio y del servidor se publican de forma independiente. Con un proveedor local simulado, el test exige que el plugin descubra y cargue una skill y encuentre un agente. `agent-desktop` captura la pantalla virtual exclusiva de Rune (Xvfb) y Tesseract comprueba que la respuesta del plugin es visible. El contenedor no necesita una GPU, credenciales ni acceso al escritorio del runner.
 
 ```sh
 docker build --pull --no-cache -f eval/Dockerfile.rune-desktop -t router-rune-desktop ./eval

@@ -2,7 +2,7 @@ FROM ubuntu:24.04
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl xvfb xauth openbox dbus-daemon at-spi2-core \
-    libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0 fonts-dejavu-core python3
+    libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0 fonts-dejavu-core python3 tesseract-ocr tesseract-ocr-eng
 
 # Test driver (Apache-2.0); verify the upstream x86_64 Linux release.
 RUN curl -fsSL --retry 3 https://github.com/vercel-labs/agent-desktop/releases/download/v1.4.0/agent-desktop-v1.4.0-x86_64-unknown-linux-gnu.tar.gz -o /tmp/driver.tgz \
