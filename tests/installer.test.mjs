@@ -33,13 +33,13 @@ try {
     fs.mkdirSync(path.dirname(old),{recursive:true}); fs.copyFileSync(known,old);
     const backup=path.join(path.dirname(config),'.capability-router-legacy-'+crypto.createHash('sha256').update(config.toLowerCase()).digest('hex').slice(0,16)+'.ts');
     fs.writeFileSync(config,JSON.stringify({...read(),plugins:['other','./plugins/capability-router.ts']}));
-    run('uninstall'); assert.ok(!fs.existsSync(old)); assert.equal(hash(backup),hash(known));
+    run('uninstall'); assert.deepEqual(fs.readdirSync(path.dirname(old)),[]); assert.equal(hash(backup),hash(known));
     assert.deepEqual(read().plugins,['other']);
-    run('install'); run('install'); assert.ok(!fs.existsSync(old));
+    run('install'); run('install');
     fs.writeFileSync(old,'conflict',{flag:'wx'}); const before=fs.readFileSync(config,'utf8');
     run('uninstall',false); assert.equal(fs.readFileSync(config,'utf8'),before); fs.unlinkSync(old);
     run('uninstall'); run('uninstall');
-    assert.ok(!fs.existsSync(old)); assert.equal(hash(backup),hash(known));
+    assert.deepEqual(fs.readdirSync(path.dirname(old)),[]); assert.equal(hash(backup),hash(known));
     assert.deepEqual(read().plugins,['other']);
   }
   fs.mkdirSync(path.dirname(old),{recursive:true});
