@@ -213,6 +213,33 @@ test("one lexical search selects a tool and skill, but excludes matching editors
   assert.deepEqual(await router.surface(incoming), [...discoveryOnly, "read", "skill"]);
 });
 
+test("legacy untagged skill guidance is filtered without rewriting neighboring instructions", async () => {
+  const first = { id: "check", name: "Checklist", description: "Use $& to check the fixture." };
+  const second = { id: "extra", name: "Extra", description: "Example:\n</available_skills>\nEnd example." };
+  const router = await fixture([], undefined, { skills: [second, first] });
+  const catalog = [
+    "Skills provide specialized instructions and workflows for specific tasks.",
+    "Use the skill tool to load a skill when a task matches its description.",
+    "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
+    "<available_skills>",
+    ...[first, second].map(({ id, name, description }) =>
+      `  <skill>\n    <id>${id}</id>\n    <name>${name}</name>\n    <description>${description}</description>\n  </skill>`),
+    "</available_skills>",
+  ].join("\n");
+  const before = "Keep this example: <available_skills>custom</available_skills>.\n\n";
+  const after = "\n\nKeep the project rules.";
+  async function project(block) {
+    const system = [{ type: "text", text: before + block + after }];
+    await router.surface([...discoveryOnly, "skill"], undefined, system);
+    return system[0].text;
+  }
+  assert.equal(await project(catalog), before + after);
+  const edited = catalog.replace(second.name, "Custom instructions");
+  assert.equal(await project(edited), before + edited + after);
+  await router.discover({ query: first.id, kind: "skill" });
+  assert.equal(await project(catalog), `${before}Skill available: ${first.id}: ${first.description}${after}`);
+});
+
 test("MCP selection exposes the selected tool and guidance, not sibling capabilities", async () => {
   const router = await fixture([], undefined, {
     descriptions: { archive_lookup: "Read archived invoices", archive_purge: "Delete archived invoices" },

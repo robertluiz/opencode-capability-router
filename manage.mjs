@@ -94,11 +94,12 @@ try {
     }
     if (action==='install' && !validFiles([...new Set([...oldFiles,...files])])) fail('Conflicting package file names');
   }
-  if (state?.legacy && (!exists(legacyBackup) || hash(fs.readFileSync(legacyBackup)) !== legacyHash)) fail('Legacy backup is missing or changed');
-  if (!state?.legacy && exists(legacyBackup)) fail('Unexpected legacy backup');
-  if (exists(legacy) && hash(fs.readFileSync(legacy)) !== legacyHash) fail('Unknown legacy router; refusing to move it');
-  if (action==='uninstall' && state?.legacy && exists(legacy)) fail('Legacy router restore target is occupied');
-  if (action==='install' && state?.legacy && exists(legacy)) fail('Legacy router reappeared while its backup is active');
+  const activeLegacy = stat(legacy);
+  const savedLegacy = stat(legacyBackup);
+  const recognized = (file, entry) => entry?.isFile() && hash(fs.readFileSync(file)) === legacyHash;
+  if ((state?.legacy || savedLegacy) && !recognized(legacyBackup,savedLegacy)) fail('Legacy backup is missing or changed');
+  if (activeLegacy && !recognized(legacy,activeLegacy)) fail('Unknown legacy router; refusing to move it: '+legacy);
+  if (activeLegacy && savedLegacy) fail('Both the legacy router and its backup exist; refusing to overwrite: '+legacyBackup);
 
   // Retain exact offsets of the top-level plugins value.
   const text = exists(config) ? fs.readFileSync(config,'utf8') : '{}';
@@ -108,8 +109,10 @@ try {
   const same = x => { try { return path.resolve(x).toLowerCase() === destination.toLowerCase() } catch { return false } };
   if (plugins.filter(same).length>1) fail('Duplicate router registration');
   if (!state && plugins.some(same)) fail('Existing router registration is not managed');
-  let next = action==='install' ? (plugins.some(same) ? plugins : [...plugins,destination.replaceAll('\\','/')]) : plugins.filter(x=>!same(x));
-  if (action==='uninstall' && !state) { console.log('Nothing installed by these scripts.'); process.exit(0); }
+  const registrations = activeLegacy || savedLegacy
+    ? plugins.filter(x=>path.relative(legacy,path.resolve(profile,x)) !== '') : plugins;
+  const next = action==='install' ? (registrations.some(same) ? registrations : [...registrations,destination.replaceAll('\\','/')]) : registrations.filter(x=>!same(x));
+  if (action==='uninstall' && !state && !activeLegacy && next.length===plugins.length) { console.log('Nothing installed by these scripts.'); process.exit(0); }
   let updated=text;
   if (JSON.stringify(next)!==JSON.stringify(plugins)) {
     if (pluginsRange) updated=text.slice(0,pluginsRange[0])+JSON.stringify(next)+text.slice(pluginsRange[1]);
@@ -127,12 +130,14 @@ try {
     for (const f of Object.keys(state.files)) if (!files.includes(f)) fs.unlinkSync(path.join(destination,f));
     if (hadSrc && !needsSrc) fs.rmdirSync(srcDir);
     state.files=sourceHashes;
-    if (exists(legacy)) { fs.renameSync(legacy,legacyBackup); state.legacy=true; }
+  }
+  // Keep the original outside plugins/, including when an older uninstaller put it back.
+  if (activeLegacy) fs.renameSync(legacy,legacyBackup);
+  if (state && (action==='install' || activeLegacy)) {
+    state.legacy=Boolean(activeLegacy || savedLegacy);
     fs.writeFileSync(stateFile,JSON.stringify(state));
   }
-  if (updated!==text || !exists(config)) { fs.mkdirSync(profile,{recursive:true}); fs.writeFileSync(config,updated,{encoding:'utf8',mode:0o600}); }
-  if (action==='uninstall' && state.legacy) {
-    fs.renameSync(legacyBackup,legacy); state.legacy=false; fs.writeFileSync(stateFile,JSON.stringify(state));
-  }
+  if (updated!==text || (action==='install' && !exists(config))) { fs.mkdirSync(profile,{recursive:true}); fs.writeFileSync(config,updated,{encoding:'utf8',mode:0o600}); }
+  if (action==='uninstall' && (activeLegacy || savedLegacy)) console.log('Inactive legacy backup: '+legacyBackup);
   console.log(action==='install' ? 'Router registered. Restart or reload separately.' : 'Router registration removed. Restart or reload separately.');
 } catch (e) { console.error('Router operation refused:', e.message); process.exitCode=1; }
