@@ -13,7 +13,7 @@ La prioridad es cubrir el comportamiento del plugin, luego comprobar la instalac
 
 Cada workflow de una versión estable ejecuta la suite funcional de Node y tres evaluaciones con el binario real de OpenCode en Docker: compactación, instalación limpia con indexación heredada e indexación con un modelo explícito. La suite de Node usa dobles; son las evaluaciones las que verifican la integración con cada versión. Rune tiene una prueba independiente de Code Mode. La evaluación con un modelo real se ejecuta aparte y no bloquea la CI.
 
-La CI fija 2.2.0 como versión mínima. Para 2.3.x y 2.4.x, consulta las versiones publicadas de `@opencode/cli` y selecciona el parche estable más alto en cada ejecución, incluida la ejecución programada. La auditoría de imágenes usa las mismas series.
+La CI fija 2.2.0 como versión mínima. Para 2.3.x, 2.4.x y 2.5.x, consulta las versiones publicadas de `@opencode/cli` y selecciona el parche estable más alto en cada ejecución, incluida la ejecución programada. La auditoría de imágenes usa las mismas series.
 
 ## OpenCode Rune
 
