@@ -36,14 +36,14 @@ try {
     run('uninstall'); assert.ok(!fs.existsSync(old)); assert.equal(hash(backup),hash(known));
     assert.deepEqual(read().plugins,['other']);
     run('install'); run('install'); assert.ok(!fs.existsSync(old));
-    fs.writeFileSync(old,'conflict'); const before=fs.readFileSync(config,'utf8');
+    fs.writeFileSync(old,'conflict',{flag:'wx'}); const before=fs.readFileSync(config,'utf8');
     run('uninstall',false); assert.equal(fs.readFileSync(config,'utf8'),before); fs.unlinkSync(old);
     run('uninstall'); run('uninstall');
     assert.ok(!fs.existsSync(old)); assert.equal(hash(backup),hash(known));
     assert.deepEqual(read().plugins,['other']);
   }
   fs.mkdirSync(path.dirname(old),{recursive:true});
-  fs.writeFileSync(old,'unknown'); run('install',false); run('uninstall',false); assert.equal(fs.readFileSync(old,'utf8'),'unknown'); fs.unlinkSync(old);
+  fs.writeFileSync(old,'unknown',{flag:'wx'}); run('install',false); run('uninstall',false); assert.equal(fs.readFileSync(old,'utf8'),'unknown'); fs.unlinkSync(old);
   for(const invalid of ['{"plugins": [}', '{"plugins":[],"plugins":[]}', '{//comment\n"plugins":[]}']) {fs.writeFileSync(config,invalid);run('install',false);assert.equal(fs.readFileSync(config,'utf8'),invalid)}
   fs.writeFileSync(config,'{"plugins":[]}');run('install',true,['-WhatIf']);assert.deepEqual(read().plugins,[]);
   console.log('fresh, reinstall, uninstall, config edits, upgrade, optional legacy deactivation, conflicts, invalid JSON and WhatIf: passed');
