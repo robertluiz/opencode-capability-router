@@ -31,3 +31,21 @@ jobs:
           docker build --build-arg OPENCODE_IMAGE=router-rune -t router-rune-eval ./eval
       - name: Code Mode smoke test
         run: docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-eval
+      - name: Router selection, compaction and session isolation
+        run: >-
+          docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly"
+          --workdir /router router-rune-eval --test tests/router-compaction.test.mjs tests/router-context-reset.test.mjs
+
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build current Rune Desktop with agent-desktop
+        run: docker build --pull --no-cache -f eval/Dockerfile.rune-desktop -t router-rune-desktop ./eval
+      - name: Verify the router result in a native window
+        timeout-minutes: 3
+        # Xvfb does not send its ready signal to PID 1; xvfb-run needs an init above it.
+        run: docker run --init --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-desktop
