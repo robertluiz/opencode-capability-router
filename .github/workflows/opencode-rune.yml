@@ -12,30 +12,6 @@ permissions:
   contents: read
 
 jobs:
-  smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - name: Build Rune evaluator
-        run: |
-          version=$(npm view --registry=https://registry.npmjs.org @opencode/cli-linux-x64-baseline-musl@dev version)
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev-[0-9]+$ ]]; then
-            echo 'Expected a Rune dev build' >&2
-            exit 1
-          fi
-          printf 'Testing Rune %s\n' "$version"
-          docker build --pull --build-arg "RUNE_VERSION=$version" -f eval/Dockerfile.rune -t router-rune ./eval
-          docker build --build-arg OPENCODE_IMAGE=router-rune -t router-rune-eval ./eval
-      - name: Code Mode smoke test
-        run: docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-eval
-      - name: Router selection, compaction and session isolation
-        run: >-
-          docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly"
-          --workdir /router router-rune-eval --test tests/router-compaction.test.mjs tests/router-context-reset.test.mjs
-
   desktop:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -43,8 +19,18 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Build current Rune Desktop with agent-desktop
+      - name: Download and verify the latest Rune Desktop dev release
         run: docker build --pull --no-cache -f eval/Dockerfile.rune-desktop -t router-rune-desktop ./eval
+      - name: Build evaluator with the CLI from that release
+        run: docker build -f eval/Dockerfile.rune -t router-rune-eval ./eval
+      - name: Code Mode smoke test
+        run: docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-eval
+      - name: Subagent skill and tool isolation
+        run: docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-eval /router/eval/docker-subagent.mjs
+      - name: Router selection, compaction and session isolation
+        run: >-
+          docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly"
+          --workdir /router router-rune-eval --test tests/router-compaction.test.mjs tests/router-context-reset.test.mjs
       - name: Verify the router result in a native window
         timeout-minutes: 3
         # Xvfb does not send its ready signal to PID 1; xvfb-run needs an init above it.

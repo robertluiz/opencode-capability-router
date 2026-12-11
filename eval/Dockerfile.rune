@@ -1,16 +1,8 @@
-FROM alpine:3.24 AS download
-ARG RUNE_VERSION
-RUN apk add --no-cache npm \
-    && npm pack --registry=https://registry.npmjs.org --ignore-scripts \
-       "@opencode/cli-linux-x64-baseline-musl@${RUNE_VERSION}" --pack-destination /tmp \
-    && tar -xOzf "/tmp/opencode-cli-linux-x64-baseline-musl-${RUNE_VERSION}.tgz" package/bin/opencode > /opencode \
-    && chmod 0755 /opencode
+FROM router-rune-desktop
 
-FROM alpine:3.24
-ARG RUNE_VERSION
-ENV BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
-RUN apk add --no-cache libgcc libstdc++ ripgrep
-COPY --from=download /opencode /usr/local/bin/opencode
-RUN ln -s opencode /usr/local/bin/opencode2 \
-    && test "$(opencode --version)" = "opencode v${RUNE_VERSION}"
-ENTRYPOINT ["opencode"]
+COPY --from=node:24-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+USER root
+RUN ln -s /usr/share/opencode-rune/opencode-cli /usr/local/bin/opencode
+USER ubuntu
+ENTRYPOINT ["node"]
+CMD ["/router/eval/docker-compaction.mjs"]

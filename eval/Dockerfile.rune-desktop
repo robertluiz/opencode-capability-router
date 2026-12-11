@@ -10,11 +10,11 @@ RUN curl -fsSL --retry 3 https://github.com/vercel-labs/agent-desktop/releases/d
     && tar -xzf /tmp/driver.tgz -C /usr/local/bin \
     && agent-desktop --version
 
-# Resolve the desktop channel independently of the server's npm dev tag.
-RUN url=$(curl -fsSL --retry 3 -o /tmp/rune.deb -w '%{url_effective}' https://anoma.ly/release/opencode/desktop-rune/dev/linux-x64-deb) \
-    && digest=$(basename "$(dirname "$url")") \
-    && echo "$digest  /tmp/rune.deb" | sha256sum -c - \
+# The desktop package supplies both the application and the CLI used by the regressions.
+COPY download-rune-release.py /tmp/download-rune-release.py
+RUN python3 /tmp/download-rune-release.py /tmp/rune.deb \
     && apt-get install -y --no-install-recommends /tmp/rune.deb \
+    && printf 'Rune Desktop package: %s\n' "$(dpkg-deb -f /tmp/rune.deb Version)" \
     && opencode-rune --version && /usr/share/opencode-rune/opencode-cli --version
 
 USER ubuntu

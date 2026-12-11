@@ -3,6 +3,7 @@
 | Funcionalidad | Evidencia |
 | --- | --- |
 | Descubrimiento léxico de herramientas, skills, MCP, comandos y agentes; exposición, permisos y delegación | `tests/router-compaction.test.mjs` |
+| Delegación real a un subagente: aislamiento inicial de herramientas e instrucciones y carga de una skill tras su propia búsqueda | `eval/docker-subagent.mjs` |
 | Descubrimiento semántico, alcance y exclusiones | `tests/semantic-discovery.test.mjs` |
 | Indexación aislada, elección de modelo y rechazo de resultados inválidos | `tests/indexer-model.test.mjs`, `eval/docker-indexer-model.mjs` |
 | Persistencia, aislamiento de índices y compatibilidad con datos anteriores | `tests/storage.test.mjs` |
@@ -11,37 +12,25 @@
 
 La prioridad es cubrir el comportamiento del plugin, luego comprobar la instalación y la carga por versión de OpenCode y, por último, ampliar la cobertura de los instaladores por sistema operativo. Las pruebas locales y las evaluaciones en Docker no son una matriz de todos los sistemas y versiones.
 
-Cada workflow de una versión estable ejecuta la suite funcional de Node y tres evaluaciones con el binario real de OpenCode en Docker: compactación, instalación limpia con indexación heredada e indexación con un modelo explícito. La suite de Node usa dobles; son las evaluaciones las que verifican la integración con cada versión. Rune tiene una prueba independiente de Code Mode. La evaluación con un modelo real se ejecuta aparte y no bloquea la CI.
+Cada workflow de una versión estable ejecuta la suite funcional de Node y cuatro evaluaciones con el binario real de OpenCode en Docker: compactación, delegación a un subagente, instalación limpia con indexación heredada e indexación con un modelo explícito. La suite de Node usa dobles; son las evaluaciones las que verifican la integración con cada versión. Rune tiene una prueba independiente de Code Mode. La evaluación con un modelo real se ejecuta aparte y no bloquea la CI.
 
 La CI fija 2.2.0 como versión mínima. Para 2.3.x, 2.4.x y 2.5.x, consulta las versiones publicadas de `@opencode/cli` y selecciona el parche estable más alto en cada ejecución, incluida la ejecución programada. La auditoría de imágenes usa las mismas series.
 
 ## OpenCode Rune
 
-La [ejecución en Docker del canal `dev`](https://github.com/robertluiz/opencode-capability-router/actions/runs/47086337915) probó `0.0.0-dev-1391`: dos lecturas en turnos distintos, ninguna llamada a `find_capabilities` y ningún error de herramienta. El log de cada ejecución indica la versión concreta que resolvió npm.
+El workflow [OpenCode Rune](../.github/workflows/opencode-rune.yml) descarga el `.deb` más reciente de [la última release oficial de Rune Desktop](https://github.com/anomalyco/opencode-rune/releases/latest) en cada ejecución y verifica el SHA-256 publicado por GitHub. El log muestra la versión del paquete de escritorio y la del CLI incluido. Tienen numeraciones distintas: por ejemplo, el paquete `dev-588` incluye el CLI `0.0.0-dev-1432`.
 
-Prueba local en Windows con el binario de servidor que usa Rune Desktop (`opencode v0.0.0-dev-1390`), un perfil aislado y un proveedor simulado. El agente primario `build` recibió `find_capabilities`, `subagent` y `execute` en la primera petición. Leyó el mismo archivo en dos turnos mediante Code Mode, sin llamar a `find_capabilities` y sin errores de herramientas. En ese perfil, Rune no ofrecía `read` como herramienta directa.
-
-El workflow [OpenCode Rune](../.github/workflows/opencode-rune.yml) resuelve la versión del canal `dev` del paquete oficial `@opencode/cli-linux-x64-baseline-musl`. Construye una imagen con Alpine, las mismas dependencias de ejecución y el mismo punto de entrada que la imagen oficial de OpenCode. Comprueba la versión del binario durante la compilación y ejecuta el escenario de Code Mode sin red con el evaluador del repositorio.
-
-La imagen ejecuta el servidor de Rune, no Rune Desktop. El ejecutable Linux x64 de la versión `0.0.0-dev-1391` declara el cargador musl y enlaces directos a `libstdc++.so.6` y `libc.musl-x86_64.so.1`. Alpine aporta musl y la imagen instala `libstdc++`, `libgcc` y `ripgrep`, igual que la oficial. Se usa npm para obtener el binario precompilado; no se compila Rust ni se instalan bibliotecas gráficas.
+Las pruebas de Code Mode y delegación usan el CLI de ese mismo paquete. La prueba gráfica abre su ventana nativa en Xvfb y comprueba la respuesta con `agent-desktop` y Tesseract. Las pruebas se ejecutan sin red y con un proveedor simulado.
 
 Desde la raíz del repositorio, en Bash (Linux o WSL):
 
 ```sh
-version=$(npm view --registry=https://registry.npmjs.org @opencode/cli-linux-x64-baseline-musl@dev version)
-docker build --pull --build-arg "RUNE_VERSION=$version" -f eval/Dockerfile.rune -t router-rune ./eval
-docker build --build-arg OPENCODE_IMAGE=router-rune -t router-rune-eval ./eval
-docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-eval
-```
-
-El job `desktop` descarga por separado el `.deb` oficial de Rune Desktop del canal `dev` y usa su propio CLI. Las versiones del escritorio y del servidor se publican de forma independiente. Con un proveedor local simulado, el test exige que el plugin descubra y cargue una skill y encuentre un agente. `agent-desktop` captura la pantalla virtual exclusiva de Rune (Xvfb) y Tesseract comprueba que la respuesta del plugin es visible. El contenedor no necesita una GPU, credenciales ni acceso al escritorio del runner.
-
-```sh
 docker build --pull --no-cache -f eval/Dockerfile.rune-desktop -t router-rune-desktop ./eval
+docker build -f eval/Dockerfile.rune -t router-rune-eval ./eval
+docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-eval
+docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-eval /router/eval/docker-subagent.mjs
 docker run --init --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-rune-desktop
 ```
-
-Los tests de selección, compactación simulada y reset de contexto se ejecutan por separado en el contenedor del servidor. La indexación y la compactación automática con servidor real se prueban en la matriz estable, no en la ventana de Rune.
 
 ## Regresión: selección acumulativa de herramientas
 
@@ -77,6 +66,14 @@ docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,rea
 En WSL, ejecuta los mismos comandos desde la ruta del repositorio accesible desde Linux (`$PWD` debe ser una ruta de WSL). La compilación necesita acceso a los repositorios de Alpine para actualizar BusyBox y OpenSSL; la ejecución de las pruebas sigue aislada con `--network none`.
 
 El contenedor prueba el código montado en `/router` con OpenCode 2.3.2 por defecto y un proveedor local determinista, sin modelos externos ni credenciales reales. Para probar otra versión, añade, por ejemplo, `--build-arg OPENCODE_IMAGE=ghcr.io/anomalyco/opencode:2.4.2` a `docker build`. El proveedor simula el consumo de tokens; OpenCode realiza las compactaciones y lee el fichero de prueba. El escenario exige al menos 9 compactaciones automáticas, 37 lecturas completadas (una tras un nuevo mensaje), una sola llamada a `find_capabilities` y ningún error de ejecución de herramientas.
+
+## Regresión: aislamiento de un subagente
+
+```powershell
+docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" capability-router-compaction-eval /router/eval/docker-subagent.mjs
+```
+
+Esta prueba se ejecuta en cada versión de la matriz estable y con el CLI incluido en la última release de Rune Desktop del canal `dev`. El agente principal selecciona una skill y llama a `subagent`. El proveedor local comprueba que la primera petición del hijo no contiene `read`, la herramienta `skill` ni la descripción seleccionada por el padre. Tras su propia llamada a `find_capabilities`, el hijo recibe la herramienta y la descripción. Para pasar, debe cargar la skill y obtener el marcador de su contenido.
 
 ## Modelo explícito para el indexador
 

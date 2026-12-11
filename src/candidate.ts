@@ -5,6 +5,25 @@ const runLocal = promisify(execFile);
 // Filters only the experimental router's outgoing request. Never executes a
 // candidate or changes an existing agent's permissions.
 const searchTool = "find_capabilities";
+// OpenCode 2.2.0 embeds the initial catalog in plain system text, without instruction metadata.
+const legacySkillHeader = [
+  "Skills provide specialized instructions and workflows for specific tasks.",
+  "Use the skill tool to load a skill when a task matches its description.",
+  "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
+  "<available_skills>\n",
+].join("\n");
+function legacySkillBlock(text:string, skills:readonly {id:string,name:string,description?:string}[]):string {
+  const start=text.indexOf(legacySkillHeader);
+  if(start<0)return "";
+  let end=start+legacySkillHeader.length;
+  // The host sorts by ID and may omit skills for this agent. Match whole known entries, not arbitrary XML.
+  for(const skill of [...skills].sort((a,b)=>a.id.localeCompare(b.id))){
+    const entry=`  <skill>\n    <id>${skill.id}</id>\n    <name>${skill.name}</name>\n    <description>${skill.description}</description>\n  </skill>\n`;
+    if(text.startsWith(entry,end))end+=entry.length;
+  }
+  const closing="</available_skills>";
+  return text.startsWith(closing,end)?text.slice(start,end+closing.length):"";
+}
 // Reserve these agent IDs for isolated evaluations. For benchmarks using a
 // normal agent ID, launch a standalone server with OPENCODE_EVAL_MODE=1.
 const isolatedEval=(id:string)=>process.env.OPENCODE_EVAL_MODE==="1" ||
@@ -431,7 +450,8 @@ export const createRouter = (prepareReset?:PrepareReset) => ({
       for(const part of e.system){
         if(typeof part.text!=="string")continue;
         for(const key of ["core/skill-guidance","core/mcp-guidance"]){
-          const original=block(key);if(!original)continue;
+          const original=block(key)||(!sources.length&&key==="core/skill-guidance"?legacySkillBlock(part.text,skills):"");
+          if(!original)continue;
           const replacement=key==="core/skill-guidance"?active.filter(i=>i.kind==="skill").map(i=>`Skill available: ${i.id}: ${i.description.slice(0,180)}`).join("\n"):
             active.filter(i=>i.kind==="mcp").map(i=>`MCP tool available: ${i.id}: ${i.description.slice(0,180)}`).join("\n");
           part.text=part.text.replace(original,()=>replacement);

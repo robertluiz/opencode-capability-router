@@ -31,14 +31,20 @@ try {
   run('uninstall');
   if (known) {
     fs.mkdirSync(path.dirname(old),{recursive:true}); fs.copyFileSync(known,old);
-  run('install'); assert.ok(!fs.existsSync(old));
-  run('install'); assert.ok(!fs.existsSync(old));
-  fs.writeFileSync(old,'conflict'); const before=fs.readFileSync(config,'utf8'); run('uninstall',false); assert.equal(fs.readFileSync(config,'utf8'),before); fs.unlinkSync(old);
-  run('uninstall'); assert.equal(hash(old),hash(known));
+    const backup=path.join(path.dirname(config),'.capability-router-legacy-'+crypto.createHash('sha256').update(config.toLowerCase()).digest('hex').slice(0,16)+'.ts');
+    fs.writeFileSync(config,JSON.stringify({...read(),plugins:['other','./plugins/capability-router.ts']}));
+    run('uninstall'); assert.ok(!fs.existsSync(old)); assert.equal(hash(backup),hash(known));
+    assert.deepEqual(read().plugins,['other']);
+    run('install'); run('install'); assert.ok(!fs.existsSync(old));
+    fs.writeFileSync(old,'conflict'); const before=fs.readFileSync(config,'utf8');
+    run('uninstall',false); assert.equal(fs.readFileSync(config,'utf8'),before); fs.unlinkSync(old);
+    run('uninstall'); run('uninstall');
+    assert.ok(!fs.existsSync(old)); assert.equal(hash(backup),hash(known));
+    assert.deepEqual(read().plugins,['other']);
   }
   fs.mkdirSync(path.dirname(old),{recursive:true});
-  fs.writeFileSync(old,'unknown'); run('install',false); assert.equal(fs.readFileSync(old,'utf8'),'unknown'); fs.unlinkSync(old);
+  fs.writeFileSync(old,'unknown'); run('install',false); run('uninstall',false); assert.equal(fs.readFileSync(old,'utf8'),'unknown'); fs.unlinkSync(old);
   for(const invalid of ['{"plugins": [}', '{"plugins":[],"plugins":[]}', '{//comment\n"plugins":[]}']) {fs.writeFileSync(config,invalid);run('install',false);assert.equal(fs.readFileSync(config,'utf8'),invalid)}
   fs.writeFileSync(config,'{"plugins":[]}');run('install',true,['-WhatIf']);assert.deepEqual(read().plugins,[]);
-  console.log('fresh, reinstall, uninstall, config edits, upgrade, optional legacy restore, conflicts, invalid JSON and WhatIf: passed');
+  console.log('fresh, reinstall, uninstall, config edits, upgrade, optional legacy deactivation, conflicts, invalid JSON and WhatIf: passed');
 } finally {fs.rmSync(root,{recursive:true,force:true})}

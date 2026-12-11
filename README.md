@@ -17,7 +17,7 @@ Discover tools and skills on demand in OpenCode. Eligible agents start with a sm
 | --- | --- |
 | 2.2.0 | Fixed compatibility baseline in CI. |
 | 2.3.x, 2.4.x, 2.5.x | Latest stable patch of each series tested in CI. |
-| OpenCode Rune (`dev` channel) | CI resolves the current Linux build on every run. The [Docker smoke test](./eval/README.md#opencode-rune) verifies two Code Mode reads across turns without rediscovery. |
+| Rune Desktop (`dev` channel) | Each CI run downloads the latest official Linux desktop release and tests its bundled CLI and native window. See [Rune regression tests](./eval/README.md#opencode-rune). |
 | Other 2.x versions from 2.2.0 onward | Outside the continuous test matrix. |
 | 2.0.0 | Not fully compatible. The plugin API lacks `ctx.tool.list()`, which semantic indexing requires, and the compaction test did not complete. |
 | Other versions below 2.2.0 in the 2.x series | Not supported; not tested. |
@@ -106,6 +106,8 @@ To use a different profile or package directory, pass `-ConfigPath` and `-Destin
 On macOS and Linux, run `node ./manage.mjs uninstall .` from the checkout or package directory.
 
 Restart OpenCode after uninstalling. Uninstall removes the registration, preserves unrelated settings, and does not delete the index.
+
+If an older uninstaller restored `plugins/capability-router.ts`, run the current uninstaller against the same profile. It moves the recognized legacy file out of `plugins/`, prints the backup path, and leaves it inactive on subsequent installs and uninstalls. Unrecognized files and conflicting backups are left in place for manual inspection. After restarting OpenCode and opening a session, use `opencode plugin list` to check the result.
 
 ## Test and package
 
