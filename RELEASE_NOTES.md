@@ -6,3 +6,4 @@
 - [#12](https://github.com/robertluiz/opencode-capability-router/pull/12) Test Rune Desktop and plugin discovery in Docker
 - [#13](https://github.com/robertluiz/opencode-capability-router/pull/13) Test compatibility with OpenCode 2&#46;5&#46;x
 - [#14](https://github.com/robertluiz/opencode-capability-router/pull/14) Fix subagent skill isolation and legacy uninstalls&#59; test the latest Rune Desktop release
+- [#16](https://github.com/robertluiz/opencode-capability-router/pull/16) Create installer conflict fixtures without overwriting existing files
