@@ -60,6 +60,8 @@ jobs:
           tests/semantic-discovery.test.mjs tests/indexer-model.test.mjs tests/storage.test.mjs
       - name: Compaction
         run: docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-eval
+      - name: Subagent skill and tool isolation
+        run: docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-eval /router/eval/docker-subagent.mjs
       - name: Indexer (installed)
         run: docker run --rm --network none --mount "type=bind,source=$PWD,target=/router,readonly" router-eval /eval/indexer-model.mjs installed
       - name: Indexer (explicit)

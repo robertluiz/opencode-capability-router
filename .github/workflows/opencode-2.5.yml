@@ -1,0 +1,19 @@
+name: OpenCode 2.5.x
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [beta, main]
+  schedule:
+    - cron: '47 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  regressions:
+    name: OpenCode 2.5.x
+    uses: ./.github/workflows/opencode-regression.yml
+    with:
+      minor: '2.5'

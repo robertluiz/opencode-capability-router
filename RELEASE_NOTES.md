@@ -1,7 +1,10 @@
-# OC Router v2.1.1
+# OC Router v2.1.2
 
-<!-- Release PR #11 (beta) -->
+<!-- Release PR #15 (beta) -->
 
 ## Pull requests
-- [#9](https://github.com/robertluiz/opencode-capability-router/pull/9) ci&#58; test the current Rune dev build in Docker
-- [#10](https://github.com/robertluiz/opencode-capability-router/pull/10) Document Rune Docker validation and use the version as the release title
+- [#12](https://github.com/robertluiz/opencode-capability-router/pull/12) Test Rune Desktop and plugin discovery in Docker
+- [#13](https://github.com/robertluiz/opencode-capability-router/pull/13) Test compatibility with OpenCode 2&#46;5&#46;x
+- [#14](https://github.com/robertluiz/opencode-capability-router/pull/14) Fix subagent skill isolation and legacy uninstalls&#59; test the latest Rune Desktop release
+- [#16](https://github.com/robertluiz/opencode-capability-router/pull/16) Create installer conflict fixtures without overwriting existing files
+- [#17](https://github.com/robertluiz/opencode-capability-router/pull/17) Verify that uninstall leaves the plugin autodiscovery directory empty

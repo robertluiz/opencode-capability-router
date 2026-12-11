@@ -1,0 +1,23 @@
+FROM ubuntu:24.04
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl xvfb xauth x11-utils openbox dbus-daemon at-spi2-core \
+    libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0 fonts-dejavu-core python3 tesseract-ocr tesseract-ocr-eng
+
+# Test driver (Apache-2.0); verify the upstream x86_64 Linux release.
+RUN curl -fsSL --retry 3 https://github.com/vercel-labs/agent-desktop/releases/download/v1.4.0/agent-desktop-v1.4.0-x86_64-unknown-linux-gnu.tar.gz -o /tmp/driver.tgz \
+    && echo 'f602cc8c33374a99bdb03d9af3ebe1abc36b0216d18c6914cb780960139cf6f3  /tmp/driver.tgz' | sha256sum -c - \
+    && tar -xzf /tmp/driver.tgz -C /usr/local/bin \
+    && agent-desktop --version
+
+# The desktop package supplies both the application and the CLI used by the regressions.
+COPY download-rune-release.py /tmp/download-rune-release.py
+RUN python3 /tmp/download-rune-release.py /tmp/rune.deb \
+    && apt-get install -y --no-install-recommends /tmp/rune.deb \
+    && printf 'Rune Desktop package: %s\n' "$(dpkg-deb -f /tmp/rune.deb Version)" \
+    && opencode-rune --version && /usr/share/opencode-rune/opencode-cli --version
+
+USER ubuntu
+WORKDIR /home/ubuntu
+ENV HOME=/home/ubuntu LANG=C.UTF-8 OPENCODE_DISABLE_MODELS_FETCH=1 OPENCODE_SEMANTIC_INDEX_ENABLED=0
+ENTRYPOINT ["xvfb-run", "-a", "-s", "-screen 0 1280x900x24 -nolisten tcp", "dbus-run-session", "--", "python3", "/router/eval/rune-desktop.py"]
